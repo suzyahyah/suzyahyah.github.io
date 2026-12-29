@@ -24,6 +24,6 @@ a:hover .site-preview-caption { color:inherit; text-decoration:underline; }
 </a>
 
 
-2026 is the year one must admit that AI has arrived. Now, I'm announcing my directorial debut. It's a play on french aristocracy. 
+2026 is the year one must admit that AI has arrived. I'm announcing my directorial debut. It's a play on french aristocracy. 
 
 *'Put the wig on the cat. Also, i want a better looking wig, it should have curls.'*
