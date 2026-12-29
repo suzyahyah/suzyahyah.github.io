@@ -284,8 +284,12 @@ addEventListener('click',e=>{const b=e.target.closest?.('#panel button');if(b&&(
 const chord=(ns,v=.1)=>ns.forEach((n,i)=>pluck(n,v,1.5,i*.055));
 const BG=window.BG={},packs={};
 /* the sound of an act is fetched when the act begins */
-const getSnd=f=>packs[f]??=new Promise(res=>{const e=document.createElement('script');e.src='audio/'+f+'.js';e.onload=()=>res(1);e.onerror=()=>{setTimeout(()=>delete packs[f],4000);res(0)};document.head.append(e)}),part=()=>act==1?ch>=HALF?'act1b':'act1':'act'+act;
-const fetchSound=()=>{if(vox)getSnd('voices-'+part());if(snd&&mu)getSnd('music-'+part())};let mu=mem.get('bgm',true),bgN='',bgC=null,bgV=0;
+const VP={"act1": 4, "act1b": 5, "act2": 5, "act3": 3, "act4": 3, "act5": 4};
+const getSnd=(f,n=0)=>packs[f]??=new Promise(res=>{const e=document.createElement('script');e.charset='utf-8';e.src='audio/'+f+'.js';e.onload=()=>res(1);e.onerror=()=>{e.remove();setTimeout(()=>{delete packs[f];if(n<2)getSnd(f,n+1).then(res);else{res(0);if(!window.__told){window.__told=1;toast(f[0]=='v'?'The voices could not load.':'The music could not load.')}}},600*(n+1))};document.head.append(e)}),part=()=>act==1?ch>=HALF?'act1b':'act1':'act'+act;
+const voiceParts=a=>Array.from({length:VP[a]},(_,i)=>getSnd(`voices-${a}-${i+1}`));
+/* wait only until this one line has arrived */
+const findVoice=async(q,a)=>{const L=voiceParts(a);if(!VO[q])await new Promise(res=>{let n=L.length;for(const p of L)p.then(()=>{if(VO[q]||!--n)res()})});return VO[q]};
+const fetchSound=()=>{if(vox)voiceParts(part());if(snd&&mu)getSnd('music-'+part())};let mu=mem.get('bgm',true),bgN='',bgC=null,bgV=0;
 const LOOPS={gal:[[50,57,62,65],[48,55,60,64],[46,53,58,62],[45,52,57,61]],duel:[[45,57,60,64],[43,55,59,62],[41,53,57,60],[40,52,56,59]]};
 let mus=0,musK='';function music(k){fetchSound();const t=LOOPS[k]?k:'';bgN=t||k=='hush'?'':act==1&&ch>=HALF?'a1h':'a'+act;if(t==musK)return;clearInterval(mus);musK=t;if(!t)return;
   let i=0;mus=setInterval(()=>{if(document.hidden||!mu)return;const c=LOOPS[t][(i>>3)%4],up=Math.min(1,.3+i/16);pluck(c[[0,2,1,3,2,3,1,2][i%8]]+(i%8?0:-12),(vSrc?.032:.055)*up,.6);i++},t=='duel'?170:230)}
@@ -564,7 +568,7 @@ const FRT={"Supper? Nobody has ever … I shall bring a cheese.":"À souper ? Pe
 const frP=t=>t?`<p class="fr" lang="fr">${esc(t)}</p>`:'';
 let vox=true,talkT=0,vSrc=null,vTok=0;const VO=window.VO={},vKey=(k,t)=>k+'|'+t.replace(/\((?:à|to)[^)]*\)/gi,'').replace(/[«»“”]/g,'').replace(/ … ?/g,'… ').trim();
 function hush(){vTok++;try{vSrc?.stop()}catch{}vSrc=null;clearInterval(talkT);talkT=0}
-async function speak(who,en,fr){hush();const w=String(who),k=w[0],t=fr||FRT[en];if(!vox||k=='N'||!t)return;const me=vTok,q=vKey(k=='W'?w:k,t);audio();if(!ac)return;if(!VO[q])await getSnd('voices-'+part());if(me!==vTok)return;if(!VO[q]&&packs['voices-'+part()]){(window.__miss??=[]).push(part()+' '+q);for(const a of['act1','act1b','act2','act3','act4','act5'])if(!VO[q])await getSnd('voices-'+a);if(me!==vTok)return}const v=VO[q];if(!v)return;
+async function speak(who,en,fr){hush();const w=String(who),k=w[0],t=fr||FRT[en];if(!vox||k=='N'||!t)return;const me=vTok,q=vKey(k=='W'?w:k,t);audio();if(!ac)return;if(!VO[q])await findVoice(q,part());if(me!==vTok)return;if(!VO[q]){(window.__miss??=[]).push(part()+' '+q);for(const a in VP)if(!VO[q])await findVoice(q,a);if(me!==vTok)return}const v=VO[q];if(!v)return;
   let b;try{b=await ac.decodeAudioData(Uint8Array.from(atob(v),x=>x.charCodeAt(0)).buffer)}catch{return}if(me!==vTok||!vox)return;
   const c=cast[who],md=c?.mood||'calm',g=ac.createGain();g.gain.value=md=='angry'||md=='shout'?1.25:md=='sad'?.75:1;g.connect(ac.destination);const s=vSrc=ac.createBufferSource();s.buffer=b;s.connect(g);
   if(c&&!busy){let o=0;talkT=setInterval(()=>{if(cast[who]!==c||busy)return clearInterval(talkT);o=!o;c.g.querySelector('.mo').setAttribute('d',o?(c.g.querySelector('.bel')?TALK:MOUTH.shout):MOUTH[c.mood]||MOUTH.calm)},135)}
