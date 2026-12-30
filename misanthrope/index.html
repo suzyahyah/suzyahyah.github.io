@@ -275,20 +275,34 @@ setInterval(()=>{if(!ac||!snd&&!vox||document.hidden)return;if(ac.state=='runnin
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1;let hum=null,tapsN=0;
 /* an iPhone on silent mutes a game but not a player: ask to be treated as a player, only while some sound is wanted */
 const loud=()=>{const on=snd||vox;try{if(navigator.audioSession)navigator.audioSession.type=on?'playback':'auto'}catch{}
-  if(!IOS)return;try{if(!hum){const n=8000,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,j)=>b[o+j]=c.charCodeAt(0));w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,n,true);d.setUint32(28,n,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);
-    let t='';for(const x of b)t+=String.fromCharCode(x);hum=document.createElement('audio');hum.loop=true;hum.setAttribute('playsinline','');hum.disableRemotePlayback=true;hum.src='data:audio/wav;base64,'+btoa(t)}
-    if(on&&!document.hidden){if(hum.paused)hum.play()?.catch?.(()=>{})}else hum.pause()}catch{}};
-const unlock=e=>{loud();if(!snd&&!vox)return;const stuck=ac&&(ac.state=='closed'||ac.state=='running'&&acS>2||ac.state!='running'&&acS>2&&++tapsN>2);
+  if(!IOS||!ac)return;outN(ac);if(on&&!document.hidden){if(hum?.paused)hum.play()?.catch?.(direct)}else hum?.pause()};
+/* if the player refuses, go straight to the speaker instead */
+const direct=()=>{if(ac?.out_&&!ac.dir_&&hum?.paused&&!document.hidden){ac.dir_=1;try{ac.out_.connect(ac.destination)}catch{}}};
+const outN=c=>{if(c.out_)return c.out_;const o=c.out_=c.createGain();
+  if(IOS&&c.createMediaStreamDestination)try{const d=c.createMediaStreamDestination();o.connect(d);if(!hum){hum=document.createElement('audio');hum.setAttribute('playsinline','');hum.style.display='none';document.body.append(hum);hum.onplaying=()=>{if(ac?.dir_){ac.dir_=0;try{ac.out_.disconnect(ac.destination)}catch{}}}}hum.srcObject=d.stream;return o}catch{}
+  o.connect(c.destination);return o};
+const unlock=e=>{if(!snd&&!vox)return loud();const stuck=ac&&(ac.state=='closed'||ac.state=='running'&&acS>2||ac.state!='running'&&acS>2&&++tapsN>2);
   if(stuck&&e.type=='click'){try{ac.close().catch(()=>{})}catch{}ac=null;acS=0;acT=-1;tapsN=0}
-  if(ac?.state=='running')return;audio();if(ac)try{const q=ac.createBufferSource();q.buffer=ac.createBuffer(1,1,22050);q.connect(ac.destination);q.start(0)}catch{}};
-for(const t of['touchend','pointerup','click','keydown'])addEventListener(t,unlock,true);document.addEventListener('visibilitychange',()=>{if(document.hidden)hum?.pause()});
+  if(ac?.state!='running')audio();loud();if(ac?.state=='running')return;if(ac)try{const q=ac.createBufferSource();q.buffer=ac.createBuffer(1,1,22050);q.connect(ac.destination);q.start(0)}catch{}};
+for(const t of['touchend','pointerup','click','keydown'])addEventListener(t,unlock,true);
+if(/[?&]sound/.test(location.search))addEventListener('load',()=>{const D=document.createElement('div');D.id='sck';D.style.cssText='position:fixed;inset:0 0 auto 0;z-index:9999;background:#fff;color:#2d0a22;padding:12px 14px;font:16px/1.4 system-ui,sans-serif;border-bottom:3px double #a3123a;max-height:80vh;overflow:auto';
+  D.innerHTML='<b>Sound check</b> <button data-x style="float:right;padding:8px 12px">Close</button><p style="margin:6px 0">Tap 1, 2, 3 and 4. Which ones can you hear?</p>'+['1 Plain','2 Player','3 Sound file','4 Game'].map((t,j)=>`<button data-k="${j+1}" style="font:600 17px system-ui;padding:12px 10px;margin:3px 5px 3px 0">${t}</button>`).join('')+'<pre style="white-space:pre-wrap;font:14px/1.4 ui-monospace,monospace;margin:8px 0 0"></pre>';document.body.append(D);
+  let x1=null,x2=null,p2=null,p3=null;const E={},no=j=>e=>E[j]=e?.name||String(e),beep=(c,out)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=520;g.gain.value=.3;o.connect(g).connect(out);o.start();o.stop(c.currentTime+1.2)},C=()=>new(window.AudioContext||webkitAudioContext)();
+  const wav=()=>{const n=9600,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,j)=>b[o+j]=c.charCodeAt(0));w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);for(let j=0;j<n;j++)b[44+j]=128+50*Math.sin(j*.41);let t='';for(const v of b)t+=String.fromCharCode(v);return'data:audio/wav;base64,'+btoa(t)};
+  D.addEventListener('click',e=>{if(e.target.closest('[data-x]'))return D.remove();const q=e.target.closest('[data-k]')?.dataset.k;if(!q)return;E[q]='ok';try{
+    if(q==1){x1??=C();x1.resume().catch(no(1));beep(x1,x1.destination)}
+    if(q==2){if(!x2){x2=C();const d=x2.createMediaStreamDestination();x2.d=d;p2=document.createElement('audio');p2.setAttribute('playsinline','');p2.srcObject=d.stream;D.append(p2)}x2.resume().catch(no(2));p2.play().catch(no(2));beep(x2,x2.d)}
+    if(q==3){p3??=new Audio(wav());p3.currentTime=0;p3.play().catch(no(3))}
+    if(q==4){if(!ac)audio();loud();beep(ac,outN(ac))}}catch(z){no(q)(z)}});
+  setInterval(()=>{D.querySelector('pre').textContent=[`voices ${vox?'on':'OFF'}, sounds ${snd?'on':'OFF'}, music ${mu?'on':'OFF'}`,`iphone ${IOS}, session ${navigator.audioSession?.type||'none'}`,`game ${ac?ac.state+' '+ac.currentTime.toFixed(1)+'s '+ac.sampleRate:'not started'}, player ${hum?hum.paused?'paused':'playing':'none'}, direct ${!!ac?.dir_}`,`1 ${x1?.state||'-'} ${E[1]||''} / 2 ${x2?.state||'-'} ${p2?p2.paused?'paused':'playing':'-'} ${E[2]||''} / 3 ${E[3]||'-'} / 4 ${E[4]||'-'}`,`loaded ${Object.keys(VO).length} lines, ${Object.keys(BG).length} tunes`,(navigator.userAgent.match(/(OS [\d_]+|CriOS\/\d+|Version\/[\d.]+)/g)||[]).join(' ')].join('\n')},400)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hum?.pause()});
 function pluck(m,v=.16,d=1.1,at=0){ if(!snd||!ac)return; if(v>=.08)dip(d*.7,at);const t=ac.currentTime+at,f=440*2**((m-69)/12),g=ac.createGain(),lp=ac.createBiquadFilter();
   lp.type='lowpass';lp.frequency.setValueAtTime(f*9,t);lp.frequency.exponentialRampToValueAtTime(f*2,t+d);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0005,t+d);
   for(const [ty,k,a] of [['sawtooth',1,.5],['triangle',2.003,.4]]){const o=ac.createOscillator(),q=ac.createGain();o.type=ty;o.frequency.value=f*k;q.gain.value=a;o.connect(q).connect(lp);o.start(t);o.stop(t+d)}
-  lp.connect(g).connect(ac.destination)}
-function knock(at=0,v=.7){if(!snd||!ac)return;dip(.6,at);const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(48,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.24);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.3)}
-function tick(){if(!snd||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(720,t);o.frequency.exponentialRampToValueAtTime(430,t+.04);g.gain.setValueAtTime(.055,t);g.gain.exponentialRampToValueAtTime(.001,t+.06);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.08)}
+  lp.connect(g).connect(outN(ac))}
+function knock(at=0,v=.7){if(!snd||!ac)return;dip(.6,at);const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(48,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.24);o.connect(g).connect(outN(ac));o.start(t);o.stop(t+.3)}
+function tick(){if(!snd||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(720,t);o.frequency.exponentialRampToValueAtTime(430,t+.04);g.gain.setValueAtTime(.055,t);g.gain.exponentialRampToValueAtTime(.001,t+.06);o.connect(g).connect(outN(ac));o.start(t);o.stop(t+.08)}
 addEventListener('click',e=>{const b=e.target.closest?.('#panel button');if(b&&(b.matches('.opt')||[...b.attributes].some(a=>a.name.startsWith('data-'))))tick()},true);
 const chord=(ns,v=.1)=>ns.forEach((n,i)=>pluck(n,v,1.5,i*.055));
 const BG=window.BG={},packs={};
@@ -309,7 +323,7 @@ function dip(d,at=0){if(!ac)return;const t=ac.currentTime;sfx=Math.max(sfx,t+at+
 function bgOff(k=.55){const c=bgC;bgC=null;if(!c)return;try{const t=c.ac.currentTime,L=BG[c.n][0];if(c.buf)bgP[c.n]=((t-c.t0)%L+L)%L;c.g.gain.cancelScheduledValues(t);c.g.gain.setTargetAtTime(0,t,k);for(const s of c.L)s.stop(t+k*6)}catch{}}
 setInterval(()=>{const w=snd&&mu&&ac&&ac.state=='running'&&!document.hidden&&BG[bgN]?bgN:'';
   if(bgC&&(bgC.n!==w||bgC.ac!==ac))bgOff(snd&&mu?.55:.12);
-  if(!bgC&&w){const c=bgC={n:w,ac,L:[],g:ac.createGain(),at:0,buf:null,on:ac.currentTime+.7};c.g.gain.value=0;c.g.connect(ac.destination);
+  if(!bgC&&w){const c=bgC={n:w,ac,L:[],g:ac.createGain(),at:0,buf:null,on:ac.currentTime+.7};c.g.gain.value=0;c.g.connect(outN(ac));
     ac.decodeAudioData(Uint8Array.from(atob(BG[w][1]),x=>x.charCodeAt(0)).buffer).then(b=>{c.buf=b}).catch(()=>{})}
   const c=bgC;if(!c||!c.buf)return;const t=c.ac.currentTime,L=BG[c.n][0],put_=(at,off)=>{const s=c.ac.createBufferSource();s.buffer=c.buf;s.connect(c.g);s.start(at,off);s.onended=()=>c.L=c.L.filter(x=>x!==s);c.L.push(s);c.at=at+L-off;c.t0=at-off};
   if(!c.at){const off=bgP[c.n]||0,at=Math.max(t+.05,c.on);put_(at,off);c.g.gain.setValueAtTime(0,at);c.g.gain.setTargetAtTime(bgAim(),at,.8);c.up=at+2.4}
@@ -579,7 +593,7 @@ let vox=true,talkT=0,vSrc=null,vTok=0;const VO=window.VO={},vKey=(k,t)=>k+'|'+t.
 function hush(){vTok++;try{vSrc?.stop()}catch{}vSrc=null;clearInterval(talkT);talkT=0}
 async function speak(who,en,fr){hush();const w=String(who),k=w[0],t=fr||FRT[en];if(!vox||k=='N'||!t)return;const me=vTok,q=vKey(k=='W'?w:k,t);audio();if(!ac)return;if(!VO[q])await findVoice(q,part());if(me!==vTok)return;if(!VO[q]){(window.__miss??=[]).push(part()+' '+q);for(const a in VP)if(!VO[q])await findVoice(q,a);if(me!==vTok)return}const v=VO[q];if(!v)return;
   let b;try{b=await ac.decodeAudioData(Uint8Array.from(atob(v),x=>x.charCodeAt(0)).buffer)}catch{return}if(me!==vTok||!vox)return;
-  const c=cast[who],md=c?.mood||'calm',g=ac.createGain();g.gain.value=md=='angry'||md=='shout'?1.25:md=='sad'?.75:1;g.connect(ac.destination);const s=vSrc=ac.createBufferSource();s.buffer=b;s.connect(g);
+  const c=cast[who],md=c?.mood||'calm',g=ac.createGain();g.gain.value=md=='angry'||md=='shout'?1.25:md=='sad'?.75:1;g.connect(outN(ac));const s=vSrc=ac.createBufferSource();s.buffer=b;s.connect(g);
   if(c&&!busy){let o=0;talkT=setInterval(()=>{if(cast[who]!==c||busy)return clearInterval(talkT);o=!o;c.g.querySelector('.mo').setAttribute('d',o?(c.g.querySelector('.bel')?TALK:MOUTH.shout):MOUTH[c.mood]||MOUTH.calm)},135)}
   s.onended=()=>{if(me!==vTok)return;vSrc=null;clearInterval(talkT);if(c&&cast[who]===c&&!busy)setMood(c,c.mood||'calm')};s.start()}
 let last='';
